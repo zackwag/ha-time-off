@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.1.0](https://github.com/zackwag/ha-time-off/compare/v2.0.1...v2.1.0) (2026-12-27)
+
+
+### Features
+
+* ask for the duration and copy the area when adding a device ([#28](https://github.com/zackwag/ha-time-off/issues/28)) ([29705f8](https://github.com/zackwag/ha-time-off/commit/29705f86d883246906bb18e72515c31b4c12f59d))
+
+
+### Bug Fixes
+
+* fire the timer expired trigger for devices from other integrations ([#29](https://github.com/zackwag/ha-time-off/issues/29)) ([2d98696](https://github.com/zackwag/ha-time-off/commit/2d98696af4fc77c2599a8834d74cc680b3d51ab9))
+
 ## [2.0.1](https://github.com/zackwag/ha-time-off/compare/v2.0.0...v2.0.1) (2026-12-27)
 
 
