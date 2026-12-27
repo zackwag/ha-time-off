@@ -32,7 +32,7 @@ Each managed device gets four helper entities on its device card:
 | Entity | Type | Description |
 |---|---|---|
 | Time Off | Number | Default countdown duration in minutes. Set to 0 to disable. |
-| Off After | Sensor | Read-only display of the active countdown duration. |
+| Timer Expires | Sensor | When the running countdown expires, shown as time remaining in the UI. Unknown when no countdown is running. |
 | Timer Active | Binary sensor | ON while a countdown is running. Attributes: `expiry`, `remaining`. |
 | Trigger Only | Switch | Toggle between Auto-Off and Trigger Only mode. |
 

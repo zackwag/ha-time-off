@@ -20,8 +20,8 @@
             }
         },
         "sensor": {
-            "off_after": {
-                "name": "Off After"
+            "timer_expires": {
+                "name": "Timer Expires"
             }
         },
         "switch": {
