@@ -86,6 +86,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         DOMAIN,
         {
             "global_expiry": {},
+            "global_duration": {},
             "save_lock": asyncio.Lock(),
             "store": Store(hass, STORAGE_VERSION, STORAGE_KEY),
             "coordinators": {},
@@ -166,9 +167,13 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     for eid in entry.data.get("entities", []):
         if domain_data["global_expiry"].pop(eid, None) is not None:
             changed = True
+        domain_data["global_duration"].pop(eid, None)
 
     if changed:
         async with domain_data["save_lock"]:
             await domain_data["store"].async_save(
-                {"expires": dict(domain_data["global_expiry"])}
+                {
+                    "expires": dict(domain_data["global_expiry"]),
+                    "durations": dict(domain_data["global_duration"]),
+                }
             )

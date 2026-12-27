@@ -21,7 +21,6 @@ from .const import DOMAIN
 
 if TYPE_CHECKING:
     from .number import TimeOffDefaultNumber
-    from .sensor import OffAfterSensor
     from .switch import TimeOffTriggerSwitch
 
 _LOGGER = logging.getLogger(__name__)
@@ -73,7 +72,6 @@ class TimeOffCoordinator:
         # Registered by each entity in async_added_to_hass; falls back to state machine before that
         self.number_entity: TimeOffDefaultNumber | None = None
         self.switch_entity: TimeOffTriggerSwitch | None = None
-        self.off_after_sensor: OffAfterSensor | None = None
 
         self._unsub_expiry: CALLBACK_TYPE | None = None
         self.recover_task: asyncio.Task | None = None
@@ -101,6 +99,8 @@ class TimeOffCoordinator:
         store = self.hass.data[DOMAIN]["store"]
         raw = await store.async_load() or {}
         self.hass.data[DOMAIN]["global_expiry"].update(raw.get("expires", {}))
+        self.hass.data[DOMAIN]["global_duration"].update(raw.get("durations", {}))
+        self.off_after_value = self.hass.data[DOMAIN]["global_duration"].get(self.entity_id, 0.0)
 
     def _link_device(self) -> None:
         ent_reg = er.async_get(self.hass)
@@ -131,7 +131,7 @@ class TimeOffCoordinator:
             f"{DOMAIN}_{self.slug}_time_off",
             f"{DOMAIN}_{self.slug}_trigger_only",
             f"{DOMAIN}_{self.slug}_active",
-            f"{DOMAIN}_{self.slug}_off_after",
+            f"{DOMAIN}_{self.slug}_time_remaining",
         }
         for reg_entry in er.async_entries_for_config_entry(ent_reg, self.entry.entry_id):
             if reg_entry.unique_id not in expected_unique_ids:
@@ -152,7 +152,7 @@ class TimeOffCoordinator:
 
         # If off_after is 0, copy the default in; non-zero means an automation pre-set it
         if self.off_after_value <= 0.0:
-            self._set_off_after_value(self.default_duration)
+            self.off_after_value = self.default_duration
 
         delay = self.off_after_value
         state_obj = self.hass.states.get(self.entity_id)
@@ -165,6 +165,7 @@ class TimeOffCoordinator:
             expiry = dt_util.now() + timedelta(minutes=delay)
 
         self.hass.data[DOMAIN]["global_expiry"][self.entity_id] = expiry.isoformat()
+        self.hass.data[DOMAIN]["global_duration"][self.entity_id] = delay
         await self._async_save()
 
         # Re-check: device may have turned off during the async save
@@ -181,7 +182,7 @@ class TimeOffCoordinator:
         await self._async_clear(reset_off_after=True)
 
     async def async_set_off_after(self, minutes: float) -> None:
-        self._set_off_after_value(minutes)
+        self.off_after_value = minutes
         if minutes <= 0:
             await self.async_stop_timer()
         else:
@@ -211,15 +212,11 @@ class TimeOffCoordinator:
     async def _async_clear(self, reset_off_after: bool) -> None:
         self._cancel_scheduling()
         self.hass.data[DOMAIN]["global_expiry"].pop(self.entity_id, None)
+        self.hass.data[DOMAIN]["global_duration"].pop(self.entity_id, None)
         await self._async_save()
         self._notify_update()
         if reset_off_after:
-            self._set_off_after_value(0.0)
-
-    def _set_off_after_value(self, value: float) -> None:
-        self.off_after_value = float(value)
-        if self.off_after_sensor is not None and self.off_after_sensor.hass is not None:
-            self.off_after_sensor.async_write_ha_state()
+            self.off_after_value = 0.0
 
     def _notify_update(self) -> None:
         async_dispatcher_send(self.hass, signal_update(self.entity_id))
@@ -229,7 +226,10 @@ class TimeOffCoordinator:
             return
         async with self.hass.data[DOMAIN]["save_lock"]:
             await self.hass.data[DOMAIN]["store"].async_save(
-                {"expires": dict(self.hass.data[DOMAIN]["global_expiry"])}
+                {
+                    "expires": dict(self.hass.data[DOMAIN]["global_expiry"]),
+                    "durations": dict(self.hass.data[DOMAIN]["global_duration"]),
+                }
             )
 
     async def async_handle_state_change(self, event: Event) -> None:
@@ -268,8 +268,11 @@ class TimeOffCoordinator:
             old_id, new_id,
         )
         exp = self.hass.data[DOMAIN]["global_expiry"].pop(old_id, None)
+        duration = self.hass.data[DOMAIN]["global_duration"].pop(old_id, None)
         if exp:
             self.hass.data[DOMAIN]["global_expiry"][new_id] = exp
+            if duration is not None:
+                self.hass.data[DOMAIN]["global_duration"][new_id] = duration
             await self._async_save()
         new_entities = [
             new_id if eid == old_id else eid

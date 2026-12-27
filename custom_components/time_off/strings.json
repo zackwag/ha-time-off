@@ -20,8 +20,8 @@
             }
         },
         "sensor": {
-            "off_after": {
-                "name": "Off After"
+            "time_remaining": {
+                "name": "Time Remaining"
             }
         },
         "switch": {
