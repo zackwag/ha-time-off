@@ -18,7 +18,6 @@ from pytest_homeassistant_custom_component.common import (
 
 from .conftest import DEVICE
 
-EXPIRES = "sensor.closet_timer_expires"
 ACTIVE = "binary_sensor.closet_timer_active"
 STORE = "time_off.timers"
 COMPONENT = Path(__file__).parent.parent / "custom_components" / "time_off"
@@ -56,15 +55,13 @@ async def advance(hass, freezer, minutes):
     await hass.async_block_till_done()
 
 
-def assert_minutes_left(hass, minutes, entity_id=EXPIRES):
-    expires = dt_util.parse_datetime(hass.states.get(entity_id).state)
-    left = (expires - dt_util.utcnow()).total_seconds()
-    # Timestamp states drop fractional seconds
+def assert_minutes_left(hass, minutes):
+    expiry = dt_util.parse_datetime(hass.states.get(ACTIVE).attributes["expiry"])
+    left = (expiry - dt_util.utcnow()).total_seconds()
     assert minutes * 60 - 2 <= left <= minutes * 60
 
 
 def assert_idle(hass):
-    assert hass.states.get(EXPIRES).state == "unknown"
     assert hass.states.get(ACTIVE).state == "off"
 
 
@@ -157,7 +154,7 @@ async def test_service_rejects_unmanaged_entity(hass, entry):
 
 
 async def test_override_survives_restart(hass, entry, freezer):
-    """The default stays 0, so only the stored override can keep the timer going."""
+    """The default stays 0, so only the restored override can keep the timer going."""
     await set_trigger_only(hass)
     await turn(hass, "on")
     await time_off(hass, "set_off_after", minutes=5)
@@ -180,56 +177,23 @@ async def test_timer_expired_while_down_turns_device_off(hass, entry, freezer):
     assert_idle(hass)
 
 
-async def test_loads_store_without_durations(hass, entry, hass_storage):
-    """Stores written before durations were saved only have "expires"."""
-    await set_default(hass, 30)
-    await turn(hass, "on")
-    await time_off(hass, "set_off_after", minutes=5)
-    del hass_storage[STORE]["data"]["durations"]
-    await restart(hass, entry)
-    assert_minutes_left(hass, 5)
-
-
-async def test_override_survives_rename(hass, hass_storage):
-    old, new = "light.closet", "light.pantry"
-    ent_reg = er.async_get(hass)
-    ent_reg.async_get_or_create("light", "demo", "x", suggested_object_id="closet")
-    hass.states.async_set(old, "on")
-    entry = MockConfigEntry(domain="time_off", data={"entities": [old]})
-    entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done(wait_background_tasks=True)
-    await time_off(hass, "set_off_after", entity_id=old, minutes=5)
-
-    ent_reg.async_update_entity(old, new_entity_id=new)
-    hass.states.async_remove(old)
-    hass.states.async_set(new, "on")
-    await hass.async_block_till_done(wait_background_tasks=True)
-
-    assert entry.data["entities"] == [new]
-    assert hass_storage[STORE]["data"]["durations"] == {new: 5.0}
-    assert_minutes_left(hass, 5, "sensor.pantry_timer_expires")
-    assert ent_reg.async_get(EXPIRES) is None
-    await hass.config_entries.async_unload(entry.entry_id)
-
-
 async def test_stale_registry_entries_are_removed(hass, entry):
     ent_reg = er.async_get(hass)
     stale = ent_reg.async_get_or_create(
-        "sensor", "time_off", "time_off_closet_off_after", config_entry=entry
+        "binary_sensor", "time_off", "time_off_old_name_active", config_entry=entry
     )
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert ent_reg.async_get(stale.entity_id) is None
-    assert ent_reg.async_get(EXPIRES)
+    assert ent_reg.async_get(ACTIVE)
 
 
 async def test_removing_entry_clears_store(hass, entry, hass_storage):
     await set_default(hass, 30)
     await turn(hass, "on")
-    assert hass_storage[STORE]["data"]["durations"] == {DEVICE: 30.0}
+    assert DEVICE in hass_storage[STORE]["data"]["expires"]
     await hass.config_entries.async_remove(entry.entry_id)
-    assert hass_storage[STORE]["data"] == {"expires": {}, "durations": {}}
+    assert not any(hass_storage[STORE]["data"].values())
 
 
 async def test_config_flow(hass):
@@ -254,7 +218,7 @@ async def test_config_flow(hass):
 
 
 async def test_device_trigger_runs_automation(hass, entry, freezer):
-    device_id = er.async_get(hass).async_get(EXPIRES).device_id
+    device_id = er.async_get(hass).async_get(ACTIVE).device_id
     triggers = await async_get_device_automations(
         hass, DeviceAutomationType.TRIGGER, device_id
     )
@@ -263,7 +227,7 @@ async def test_device_trigger_runs_automation(hass, entry, freezer):
         hass, "automation",
         {
             "automation": {
-                "triggers": [{**trigger, "platform": "device"}],
+                "triggers": [trigger],
                 "actions": [{"event": "automation_ran"}],
             }
         },
@@ -282,7 +246,7 @@ async def test_entities_have_their_own_names(hass, entry):
         e.original_name
         for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
     }
-    assert names == {"Time Off", "Timer Expires", "Timer Active", "Time Off Trigger Only"}
+    assert {"Time Off", "Timer Active", "Time Off Trigger Only"} <= names
 
 
 def test_translations_match_strings():

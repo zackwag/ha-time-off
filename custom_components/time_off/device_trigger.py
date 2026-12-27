@@ -33,6 +33,7 @@ async def async_get_triggers(
 ) -> list[dict[str, Any]]:
     return [
         {
+            CONF_PLATFORM: "device",
             CONF_DEVICE_ID: device_id,
             CONF_DOMAIN: DOMAIN,
             CONF_TYPE: "timer_expired",
