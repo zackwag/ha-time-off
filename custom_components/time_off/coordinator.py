@@ -137,6 +137,20 @@ class TimeOffCoordinator:
             if reg_entry.unique_id not in expected_unique_ids:
                 ent_reg.async_remove(reg_entry.entity_id)
 
+    @callback
+    def _rename_helper_unique_ids(self, new_slug: str) -> None:
+        """Carry the helper entities, and so their settings, over to the new name."""
+        ent_reg = er.async_get(self.hass)
+        old_prefix = f"{DOMAIN}_{self.slug}_"
+        for reg_entry in er.async_entries_for_config_entry(ent_reg, self.entry.entry_id):
+            if not reg_entry.unique_id.startswith(old_prefix):
+                continue
+            new_unique_id = f"{DOMAIN}_{new_slug}_{reg_entry.unique_id.removeprefix(old_prefix)}"
+            # Another managed device can share the new name in a different domain
+            if ent_reg.async_get_entity_id(reg_entry.domain, DOMAIN, new_unique_id):
+                continue
+            ent_reg.async_update_entity(reg_entry.entity_id, new_unique_id=new_unique_id)
+
     async def async_unload(self) -> None:
         if self.recover_task is not None:
             self.recover_task.cancel()
@@ -274,6 +288,7 @@ class TimeOffCoordinator:
             if duration is not None:
                 self.hass.data[DOMAIN]["global_duration"][new_id] = duration
             await self._async_save()
+        self._rename_helper_unique_ids(new_id.split(".")[-1])
         new_entities = [
             new_id if eid == old_id else eid
             for eid in self.entry.data.get("entities", [])

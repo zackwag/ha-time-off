@@ -64,7 +64,7 @@ async def test_loads_store_without_durations(hass, entry, hass_storage):
     assert_minutes_left(hass, 5)
 
 
-async def test_override_survives_rename(hass, hass_storage):
+async def test_rename_keeps_settings_and_timer(hass, hass_storage):
     old, new = "light.closet", "light.pantry"
     ent_reg = er.async_get(hass)
     ent_reg.async_get_or_create("light", "demo", "x", suggested_object_id="closet")
@@ -73,6 +73,9 @@ async def test_override_survives_rename(hass, hass_storage):
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
+    await set_default(hass, 30)
+    await set_trigger_only(hass)
+    ent_reg.async_update_entity(REMAINING, name="My countdown")
     await time_off(hass, "set_off_after", entity_id=old, minutes=5)
 
     ent_reg.async_update_entity(old, new_entity_id=new)
@@ -82,8 +85,15 @@ async def test_override_survives_rename(hass, hass_storage):
 
     assert entry.data["entities"] == [new]
     assert hass_storage[STORE]["data"]["durations"] == {new: 5.0}
-    assert hass.states.get("sensor.pantry_time_remaining").state == "5"
-    assert ent_reg.async_get(REMAINING) is None
+    assert remaining(hass) == "5"
+    assert float(hass.states.get("number.closet_time_off").state) == 30
+    assert hass.states.get("switch.closet_trigger_only").state == "on"
+    assert ent_reg.async_get(REMAINING).name == "My countdown"
+    assert len(er.async_entries_for_config_entry(ent_reg, entry.entry_id)) == 4
+
+    # The migrated entities also have to survive a restart
+    await restart(hass, entry)
+    assert float(hass.states.get("number.closet_time_off").state) == 30
     await hass.config_entries.async_unload(entry.entry_id)
 
 
