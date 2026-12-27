@@ -204,10 +204,7 @@ class TimeOffCoordinator:
 
     async def _async_handle_expiry(self, now: datetime) -> None:
         self._unsub_expiry = None
-        expired_event = {
-            "entity_id": self.entity_id,
-            "device_id": self.device_registry_id,
-        }
+        expired_event = self._expired_event()
 
         if self.trigger_only:
             self.hass.bus.async_fire("time_off_timer_expired", expired_event)
@@ -217,6 +214,13 @@ class TimeOffCoordinator:
         await _async_turn_off_entity(self.hass, self.entity_id)
         self.hass.bus.async_fire("time_off_timer_expired", expired_event)
         await self._async_clear(reset_off_after=True)
+
+    def _expired_event(self) -> dict[str, str | None]:
+        return {
+            "entity_id": self.entity_id,
+            "device_id": self.device_registry_id,
+            "config_entry_id": self.entry.entry_id,
+        }
 
     def _cancel_scheduling(self) -> None:
         if self._unsub_expiry is not None:
@@ -359,7 +363,7 @@ class TimeOffCoordinator:
             return
 
         _LOGGER.debug("Time Off: timer for %s expired during shutdown, acting now", eid)
-        expired_event = {"entity_id": eid, "device_id": self.device_registry_id}
+        expired_event = self._expired_event()
         if self.trigger_only:
             self.hass.bus.async_fire("time_off_timer_expired", expired_event)
             if rearm:

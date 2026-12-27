@@ -12,6 +12,7 @@ from homeassistant.components.homeassistant.triggers import \
 from homeassistant.const import (CONF_DEVICE_ID, CONF_DOMAIN, CONF_PLATFORM,
                                  CONF_TYPE)
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.trigger import TriggerActionType, TriggerInfo
 from homeassistant.helpers.typing import ConfigType
 
@@ -47,15 +48,26 @@ async def async_attach_trigger(
     action: TriggerActionType,
     trigger_info: TriggerInfo,
 ) -> CALLBACK_TYPE:
+    # The event's device_id is the managed device's, but Time Off's entities can sit on
+    # a linked device of their own, so match on the config entry when there is one.
+    device = dr.async_get(hass).async_get(config[CONF_DEVICE_ID])
+    own_entries = [
+        entry.entry_id
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        if device and entry.entry_id in device.config_entries
+    ]
+    if len(own_entries) == 1:
+        event_data = {"config_entry_id": own_entries[0]}
+    else:
+        event_data = {CONF_DEVICE_ID: config[CONF_DEVICE_ID]}
+
     # Must validate through event trigger schema — it normalises event_type
     # into a list. A raw dict leaves it as a string, which gets iterated
     # char-by-char and the trigger never fires.
     event_config = event_trigger.TRIGGER_SCHEMA({
         CONF_PLATFORM: "event",
         event_trigger.CONF_EVENT_TYPE: "time_off_timer_expired",
-        event_trigger.CONF_EVENT_DATA: {
-            CONF_DEVICE_ID: config[CONF_DEVICE_ID],
-        },
+        event_trigger.CONF_EVENT_DATA: event_data,
     })
 
     return await event_trigger.async_attach_trigger(
