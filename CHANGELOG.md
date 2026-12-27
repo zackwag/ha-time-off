@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.3](https://github.com/zackwag/ha-time-off/compare/v1.2.2...v1.2.3) (2026-12-27)
+
+
+### Bug Fixes
+
+* include platform in device triggers ([#19](https://github.com/zackwag/ha-time-off/issues/19)) ([ae62f33](https://github.com/zackwag/ha-time-off/commit/ae62f33f15c991743e9288f5fb0fd359bd3ee422))
+
 ## [1.2.2](https://github.com/zackwag/ha-time-off/compare/v1.2.1...v1.2.2) (2026-12-27)
 
 
