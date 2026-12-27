@@ -1,12 +1,11 @@
-"""Timer Expires sensor and stored override tests."""
+"""Time Remaining sensor and stored override tests."""
 
-import homeassistant.util.dt as dt_util
+from homeassistant.components.logbook.helpers import is_sensor_continuous
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from .conftest import DEVICE
 from .test_time_off import (
-    ACTIVE,
     STORE,
     advance,
     assert_minutes_left,
@@ -17,28 +16,29 @@ from .test_time_off import (
     turn,
 )
 
-EXPIRES = "sensor.closet_timer_expires"
+REMAINING = "sensor.closet_time_remaining"
 
 
-def assert_matches_active(hass):
-    """The sensor shows the same expiry as Timer Active, without fractional seconds."""
-    expiry = dt_util.parse_datetime(hass.states.get(ACTIVE).attributes["expiry"])
-    shown = dt_util.parse_datetime(hass.states.get(EXPIRES).state)
-    assert shown == expiry.replace(microsecond=0)
+def remaining(hass):
+    return hass.states.get(REMAINING).state
 
 
-async def test_sensor_follows_the_countdown(hass, entry, freezer):
-    assert er.async_get(hass).async_get(EXPIRES).original_name == "Timer Expires"
+async def test_sensor_counts_down(hass, entry, freezer):
+    assert er.async_get(hass).async_get(REMAINING).original_name == "Time Remaining"
     await set_default(hass, 30)
-    assert hass.states.get(EXPIRES).state == "unknown"
+    assert remaining(hass) == "0"
 
     await turn(hass, "on")
-    assert_matches_active(hass)
-    await time_off(hass, "set_off_after", minutes=5)
-    assert_matches_active(hass)
+    assert remaining(hass) == "30"
+    await advance(hass, freezer, 1)
+    assert remaining(hass) == "29"
+    await advance(hass, freezer, 28.5)
+    assert remaining(hass) == "1"
 
+    await time_off(hass, "set_off_after", minutes=5)
+    assert remaining(hass) == "5"
     await advance(hass, freezer, 6)
-    assert hass.states.get(EXPIRES).state == "unknown"
+    assert remaining(hass) == "0"
 
 
 async def test_sensor_follows_trigger_only_rearm(hass, entry, freezer):
@@ -46,8 +46,12 @@ async def test_sensor_follows_trigger_only_rearm(hass, entry, freezer):
     await set_trigger_only(hass)
     await turn(hass, "on")
     await advance(hass, freezer, 31)
-    assert_minutes_left(hass, 30)
-    assert_matches_active(hass)
+    assert remaining(hass) == "30"
+
+
+async def test_sensor_stays_out_of_activity(hass, entry):
+    """Home Assistant's logbook skips sensors that have a unit."""
+    assert is_sensor_continuous(hass, er.async_get(hass), REMAINING)
 
 
 async def test_loads_store_without_durations(hass, entry, hass_storage):
@@ -78,8 +82,8 @@ async def test_override_survives_rename(hass, hass_storage):
 
     assert entry.data["entities"] == [new]
     assert hass_storage[STORE]["data"]["durations"] == {new: 5.0}
-    assert dt_util.parse_datetime(hass.states.get("sensor.pantry_timer_expires").state)
-    assert ent_reg.async_get(EXPIRES) is None
+    assert hass.states.get("sensor.pantry_time_remaining").state == "5"
+    assert ent_reg.async_get(REMAINING) is None
     await hass.config_entries.async_unload(entry.entry_id)
 
 

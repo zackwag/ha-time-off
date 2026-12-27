@@ -131,7 +131,7 @@ class TimeOffCoordinator:
             f"{DOMAIN}_{self.slug}_time_off",
             f"{DOMAIN}_{self.slug}_trigger_only",
             f"{DOMAIN}_{self.slug}_active",
-            f"{DOMAIN}_{self.slug}_timer_expires",
+            f"{DOMAIN}_{self.slug}_time_remaining",
         }
         for reg_entry in er.async_entries_for_config_entry(ent_reg, self.entry.entry_id):
             if reg_entry.unique_id not in expected_unique_ids:

@@ -20,8 +20,8 @@
             }
         },
         "sensor": {
-            "timer_expires": {
-                "name": "Timer Expires"
+            "time_remaining": {
+                "name": "Time Remaining"
             }
         },
         "switch": {
