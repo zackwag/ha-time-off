@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/zackwag/ha-time-off/compare/v1.2.3...v2.0.0) (2026-12-27)
+
+
+### ⚠ BREAKING CHANGES
+
+* `sensor.*_off_after` is removed. Use `sensor.*_time_remaining` for the minutes left on the running countdown.
+
+### Features
+
+* replace Off After sensor with Time Remaining ([c7d9271](https://github.com/zackwag/ha-time-off/commit/c7d9271a46c1094bd3ba2b5780c9394a3177d08f))
+
 ## [1.2.3](https://github.com/zackwag/ha-time-off/compare/v1.2.2...v1.2.3) (2026-12-27)
 
 
