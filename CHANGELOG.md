@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.0.1](https://github.com/zackwag/ha-time-off/compare/v2.0.0...v2.0.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* keep settings when a managed entity is renamed ([#24](https://github.com/zackwag/ha-time-off/issues/24)) ([6ac02c4](https://github.com/zackwag/ha-time-off/commit/6ac02c428874136725a02542ad211c8bfadc8f51))
+* show Time Off entries as devices, not services ([#26](https://github.com/zackwag/ha-time-off/issues/26)) ([3c72dc1](https://github.com/zackwag/ha-time-off/commit/3c72dc16b0f86ffcf91a562428f156afc7c1bc03))
+* use the current default after a run ends during downtime ([#25](https://github.com/zackwag/ha-time-off/issues/25)) ([9846c62](https://github.com/zackwag/ha-time-off/commit/9846c62e76547d97f5748daa6c49f509c5678624))
+
 ## [2.0.0](https://github.com/zackwag/ha-time-off/compare/v1.2.3...v2.0.0) (2026-12-27)
 
 
