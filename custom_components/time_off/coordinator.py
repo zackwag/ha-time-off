@@ -106,12 +106,23 @@ class TimeOffCoordinator:
         ent_reg = er.async_get(self.hass)
         dev_reg = dr.async_get(self.hass)
 
+        is_new = not dr.async_entries_for_config_entry(dev_reg, self.entry.entry_id)
         target_entry = ent_reg.async_get(self.entity_id)
+        area_id = target_entry.area_id if target_entry else None
         if target_entry and target_entry.device_id:
             phys_dev = dev_reg.async_get(target_entry.device_id)
             if phys_dev:
                 self.device_info = DeviceInfo(identifiers=phys_dev.identifiers)
                 self.device_registry_id = phys_dev.id
+                if is_new:
+                    helper_dev = dev_reg.async_get_or_create(
+                        config_entry_id=self.entry.entry_id,
+                        identifiers=phys_dev.identifiers,
+                    )
+                    area_id = area_id or phys_dev.area_id
+                    # Older Home Assistant versions share the source's device entry
+                    if area_id and helper_dev.id != phys_dev.id:
+                        dev_reg.async_update_device(helper_dev.id, area_id=area_id)
                 return
 
         readable_name = self.slug.replace("_", " ").title()
@@ -123,6 +134,8 @@ class TimeOffCoordinator:
         )
         self.device_info = DeviceInfo(identifiers=virtual_identifiers, name=readable_name)
         self.device_registry_id = virtual_dev.id
+        if is_new and area_id:
+            dev_reg.async_update_device(virtual_dev.id, area_id=area_id)
 
     def _clean_ghost_entities(self) -> None:
         """Remove stale helper entities left after a managed-device rename."""

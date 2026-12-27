@@ -3,9 +3,13 @@
         "step": {
             "user": {
                 "title": "Add Device to Time Off",
-                "description": "Select the device you want to manage. This integration will automatically turn it off after the duration you set.",
+                "description": "Select the device you want to manage and how long it can stay on. Time Off turns it off after that. You can change the duration later on the device page.",
                 "data": {
-                    "entity": "Select Entity (Light, Fan, AC, etc.)"
+                    "entity": "Select Entity (Light, Fan, AC, etc.)",
+                    "duration": "Time Off"
+                },
+                "data_description": {
+                    "duration": "Set to 0 to add the device without an automatic timer."
                 }
             }
         },

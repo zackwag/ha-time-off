@@ -7,6 +7,7 @@ from typing import Any
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigFlowResult
+from homeassistant.const import UnitOfTime
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
@@ -23,7 +24,10 @@ class TimeOffConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         if user_input is not None:
             selected_entity = user_input["entity"]
-            user_input_data = {"entities": [selected_entity]}
+            user_input_data = {
+                "entities": [selected_entity],
+                "duration": user_input["duration"],
+            }
 
             for entry in self._async_current_entries():
                 if selected_entity in entry.data.get("entities", []):
@@ -53,6 +57,15 @@ class TimeOffConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                                 {"domain": "vacuum"},
                             ],
                             exclude_entities=self._get_current_time_off_entities(),
+                        )
+                    ),
+                    vol.Required("duration"): selector.NumberSelector(
+                        selector.NumberSelectorConfig(
+                            min=0,
+                            max=1440,
+                            step=0.1,
+                            mode=selector.NumberSelectorMode.BOX,
+                            unit_of_measurement=UnitOfTime.MINUTES,
                         )
                     ),
                 }

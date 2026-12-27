@@ -235,13 +235,15 @@ async def test_config_flow(hass):
         )
         assert result["type"] == "form"
         return await hass.config_entries.flow.async_configure(
-            result["flow_id"], {"entity": "light.closet_lamp"}
+            result["flow_id"], {"entity": "light.closet_lamp", "duration": 45}
         )
 
     result = await submit()
     assert result["type"] == "create_entry"
     assert result["title"] == "Closet Lamp"
-    assert result["data"] == {"entities": ["light.closet_lamp"]}
+    assert result["data"] == {"entities": ["light.closet_lamp"], "duration": 45}
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert float(hass.states.get("number.closet_lamp_time_off").state) == 45
 
     result = await submit()
     assert result["type"] == "abort"
