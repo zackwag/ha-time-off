@@ -41,7 +41,7 @@ class TimeOffDefaultNumber(NumberEntity, RestoreEntity):
         self._attr_unique_id = f"{DOMAIN}_{coordinator.slug}_time_off"
         self._attr_device_info = coordinator.device_info
         self.entity_id = f"number.{coordinator.slug}_time_off"
-        self._attr_native_value = 0.0
+        self._attr_native_value = coordinator.entry.data.get("duration", 0.0)
 
     @property
     def icon(self) -> str:
@@ -50,7 +50,8 @@ class TimeOffDefaultNumber(NumberEntity, RestoreEntity):
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         state = await self.async_get_last_state()
-        if state:
+        # A device that was removed and re-added still has its old state saved
+        if state and state.last_updated >= self._coordinator.entry.created_at:
             try:
                 self._attr_native_value = float(state.state)
             except (ValueError, TypeError):

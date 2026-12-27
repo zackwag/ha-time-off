@@ -16,7 +16,7 @@ Copy `custom_components/time_off/` into your Home Assistant `config/custom_compo
 
 ## Setup
 
-Go to **Settings > Devices & Services > Add Integration** and search for **Time Off**. Select the device you want to manage.
+Go to **Settings > Devices & Services > Add Integration** and search for **Time Off**. Select the device you want to manage and how long it can stay on. The new Time Off device starts out in the same area as the one it manages.
 
 ## How it works
 
