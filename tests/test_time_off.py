@@ -177,6 +177,38 @@ async def test_timer_expired_while_down_turns_device_off(hass, entry, freezer):
     assert_idle(hass)
 
 
+@pytest.mark.parametrize("minutes_down", [1, 10])
+@pytest.mark.parametrize("device_state", ["on", "off"])
+async def test_override_ends_with_run_that_ended_while_down(
+    hass, entry, freezer, minutes_down, device_state
+):
+    """The next run uses the default, whichever way the overridden run ended."""
+    await set_default(hass, 30)
+    await turn(hass, "on")
+    await time_off(hass, "set_off_after", minutes=5)
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    hass.data.pop("time_off")
+    await turn(hass, device_state)
+    freezer.tick(timedelta(minutes=minutes_down))
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    await turn(hass, "off")
+    await turn(hass, "on")
+    assert_minutes_left(hass, 30)
+
+
+async def test_trigger_only_keeps_override_when_expired_while_down(hass, entry, freezer):
+    await set_default(hass, 30)
+    await set_trigger_only(hass)
+    await turn(hass, "on")
+    await time_off(hass, "set_off_after", minutes=5)
+    freezer.tick(timedelta(minutes=10))
+    await restart(hass, entry)
+    assert_minutes_left(hass, 5)
+
+
 async def test_stale_registry_entries_are_removed(hass, entry):
     ent_reg = er.async_get(hass)
     stale = ent_reg.async_get_or_create(

@@ -332,10 +332,12 @@ class TimeOffCoordinator:
             if _is_active(state):
                 await self.async_start_countdown(exp_str)
             else:
-                await self._async_clear(reset_off_after=False)
+                await self._async_clear(reset_off_after=True)
             return
 
-        await self._async_clear(reset_off_after=False)
+        # Only a trigger-only re-arm continues the run, so only it keeps the duration
+        rearm = expiry is not None and self.trigger_only and _is_active(state)
+        await self._async_clear(reset_off_after=not rearm)
 
         if expiry is None:
             _LOGGER.warning("Time Off: discarded unparseable saved expiry for %s", eid)
@@ -345,7 +347,7 @@ class TimeOffCoordinator:
         expired_event = {"entity_id": eid, "device_id": self.device_registry_id}
         if self.trigger_only:
             self.hass.bus.async_fire("time_off_timer_expired", expired_event)
-            if _is_active(state):
+            if rearm:
                 await self.async_start_countdown()
         elif _is_active(state):
             await _async_turn_off_entity(self.hass, eid)
